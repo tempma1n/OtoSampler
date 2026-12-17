@@ -3,6 +3,11 @@ cmake_minimum_required(VERSION 3.25)
 
 project(OtoSampler VERSION 2.4.0 LANGUAGES C CXX)
 
+# CMake 4.x no longer accepts projects that ask for a policy version below 3.5 (some JUCE dependencies do)
+if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -75,6 +80,9 @@ target_sources(OtoSampler PRIVATE
     Source/Dsp/PitchAnalyzer.cpp
     Source/Dsp/Voice.h
     Source/Dsp/Voice.cpp
+    Source/Media/MfDecode.h
+    Source/Media/MfDecode.cpp
+    Source/Media/VideoAudio.h
     Source/UI/Theme.h
     Source/UI/Widgets.h
     Source/UI/WaveformView.h
@@ -99,6 +107,11 @@ target_compile_definitions(OtoSampler PUBLIC
 target_compile_options(OtoSampler PRIVATE
     $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /permissive- /MP>
 )
+
+# Video files: the sound is decoded with the Windows Media Foundation (part of Windows, nothing to install)
+if(WIN32)
+    target_link_libraries(OtoSampler PRIVATE mfplat mfreadwrite mfuuid ole32)
+endif()
 
 target_link_libraries(OtoSampler
     PRIVATE

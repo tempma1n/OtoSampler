@@ -203,7 +203,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                   [] (const String& t) { return t.getFloatValue(); });
 
         // ---- pre-filter ----
-        addBool (ids::preOn, "Pre-filter", false);
+        addBool (ids::preOn, "Pre-filter", true);      // no switch in the UI any more: the filter is always active (HP 20 Hz / LP 20 kHz = no change)
         auto fmtHz = [] (float v, int) { return v >= 1000.f ? String (v / 1000.f, 2) + " kHz" : String (v, 0) + " Hz"; };
         auto parseHz = [] (const String& t) { auto s = t.trim().toLowerCase(); return s.contains ("k") ? s.getFloatValue() * 1000.f : s.getFloatValue(); };
         addFloat (ids::preHp, "Pre HP Cutoff", { 20.f, 20000.f, 1.f }, 20.f, fmtHz, parseHz, 600.f);

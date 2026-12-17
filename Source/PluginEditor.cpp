@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "PluginEditor.h"
+#include "Media/VideoAudio.h"
 
 using namespace oto;
 using namespace oto::ui;
@@ -12,6 +13,7 @@ OtoEditor::OtoEditor (OtoProcessor& p)
         oto::ui::isDark() = ui.dark;
         oto::ui::accentHue() = ui.hue;
         oto::ui::animationsEnabled() = ui.animations;
+        oto::ui::spectrogramView() = ui.spectrogram;
         startW = ui.width; startH = ui.height;
         // the keyboard always starts hidden. A height saved by the previous version with the keyboard shown is converted
         if (ui.keyboardKnown && ui.keyboard)
@@ -93,7 +95,7 @@ void OtoEditor::saveUi()
 {
     // the height is stored as it would be without the keyboard, because the editor always starts without it
     const int h = kbVisible ? (int) std::lround ((double) getHeight() * kBaseH / (double) baseH()) : getHeight();
-    oto::saveUiSettings ({ oto::ui::isDark(), oto::ui::accentHue(), oto::ui::animationsEnabled(), getWidth(), h, false, true });
+    oto::saveUiSettings ({ oto::ui::isDark(), oto::ui::accentHue(), oto::ui::animationsEnabled(), getWidth(), h, false, true, oto::ui::spectrogramView() });
 }
 
 void OtoEditor::togglePanel()
@@ -397,7 +399,7 @@ void OtoEditor::toggleTheme()
 bool OtoEditor::isInterestedInFileDrag (const juce::StringArray& files)
 {
     for (auto& f : files)
-        if (juce::File (f).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg")) return true;
+        if (isSampleFile (juce::File (f))) return true;
     return false;
 }
 
@@ -405,7 +407,7 @@ bool OtoEditor::isInterestedInFileDrag (const juce::StringArray& files)
 void OtoEditor::filesDropped (const juce::StringArray& files, int, int)
 {
     for (auto& f : files)
-        if (juce::File (f).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg")) { pages[(size_t) selected]->loadFile (juce::File (f)); break; }
+        if (isSampleFile (juce::File (f))) { pages[(size_t) selected]->loadFile (juce::File (f)); break; }
 }
 
 void OtoEditor::resized()
