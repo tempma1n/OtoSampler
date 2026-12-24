@@ -4,6 +4,57 @@
 
 namespace oto::ui
 {
+// Implemented by the editor: context menu of a value box (the box keeps the keyboard focus while it is open)
+struct TextMenuHost
+{
+    virtual ~TextMenuHost() = default;
+    virtual void showTextMenu (juce::TextEditor& box, juce::Point<int> pos) = 0;
+    virtual bool textMenuKey (const juce::KeyPress&) = 0;
+    virtual void hideTextMenu() = 0;
+};
+
+// Text box of a knob. A right click asks the editor for its own context menu instead of the stock JUCE popup.
+class ValueBox : public juce::TextEditor
+{
+public:
+    using juce::TextEditor::newTransaction;
+
+    std::function<void (juce::Point<int>)> onContext;
+    std::function<bool (const juce::KeyPress&)> onMenuKey;   // keys go to the open menu first
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        popupClick = e.mods.isPopupMenu();
+        if (popupClick) { if (onContext) onContext (e.getPosition()); return; }
+        juce::TextEditor::mouseDown (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! popupClick) juce::TextEditor::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override { if (! popupClick) juce::TextEditor::mouseUp (e); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::TextEditor::mouseDoubleClick (e); }
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (onMenuKey && onMenuKey (k)) return true;
+        return juce::TextEditor::keyPressed (k);
+    }
+
+    // rounded like the buttons and panels
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (pal().containerHigh);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), radius());
+        juce::TextEditor::paint (g);
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        g.setColour (pal().primary);
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.75f), radius() - 0.75f, 1.5f);
+    }
+
+private:
+    float radius() const { return (float) getHeight() * 0.5f; }
+    bool popupClick = false;
+};
+
 // ------------------------- Knob -------------------------
 class Knob : public AnimatedBase
 {
@@ -95,6 +146,11 @@ public:
             attachment.setValueAsCompleteGesture (param.convertFrom0to1 (param.getDefaultValue()));
             return;
         }
+        if (juce::Rectangle<int> (0, 72, getWidth(), 20).contains (e.getPosition()))   // left click on the number = type a value
+        {
+            openTextBox();
+            return;
+        }
         pressed = true; dragStart = normTarget;
         attachment.beginGesture();
         e.source.enableUnboundedMouseMovement (true);
@@ -119,7 +175,7 @@ public:
     }
     void mouseDoubleClick (const juce::MouseEvent& e) override   // double click = reset to the default value
     {
-        if (e.mods.isPopupMenu()) return;
+        if (e.mods.isPopupMenu() || juce::Rectangle<int> (0, 72, getWidth(), 20).contains (e.getPosition())) return;
         const float def = param.convertFrom0to1 (param.getDefaultValue());
         if (pressed) { attachment.setValueAsPartOfGesture (def); dragStart = normTarget; }
         else         attachment.setValueAsCompleteGesture (def);
@@ -186,14 +242,18 @@ private:
 
     void openTextBox()
     {
-        box = std::make_unique<juce::TextEditor>();
+        if (box != nullptr) { box->grabKeyboardFocus(); return; }
+        box = std::make_unique<ValueBox>();
+        box->setPopupMenuEnabled (false);
+        box->onContext = [this] (juce::Point<int> p) { if (auto* h = findParentComponentOfClass<TextMenuHost>()) h->showTextMenu (*box, p); };
+        box->onMenuKey = [this] (const juce::KeyPress& k) { auto* h = findParentComponentOfClass<TextMenuHost>(); return h != nullptr && h->textMenuKey (k); };
         const auto& P = pal();
         box->setFont (font (13.f, true));
         box->setJustification (juce::Justification::centred);
-        box->setColour (juce::TextEditor::backgroundColourId, P.containerHigh);
+        box->setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+        box->setIndents (4, 0);
+        box->setBorder ({});
         box->setColour (juce::TextEditor::textColourId, P.onSurface);
-        box->setColour (juce::TextEditor::outlineColourId, P.primary);
-        box->setColour (juce::TextEditor::focusedOutlineColourId, P.primary);
         box->setColour (juce::CaretComponent::caretColourId, P.primary);
         box->setColour (juce::TextEditor::highlightColourId, P.primaryContainer);
         box->setColour (juce::TextEditor::highlightedTextColourId, P.onPrimaryContainer);
@@ -215,6 +275,7 @@ private:
         juce::MessageManager::callAsync ([safe, text, commit]
         {
             if (safe == nullptr || safe->box == nullptr) return;
+            if (auto* h = safe->findParentComponentOfClass<TextMenuHost>()) h->hideTextMenu();
             safe->box.reset();
             if (commit)
             {
@@ -233,7 +294,7 @@ private:
     float normTarget = 0.f, normDisp = 0.f, dragStart = 0.f, hoverMix = 0.f, wheelAcc = 0.f;
     bool hover = false, pressed = false;
     Spring scale { 1.f, 0.f };
-    std::unique_ptr<juce::TextEditor> box;
+    std::unique_ptr<ValueBox> box;
     juce::ParameterAttachment attachment;
 };
 
