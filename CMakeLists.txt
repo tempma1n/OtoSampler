@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 cmake_minimum_required(VERSION 3.25)
 
-project(OtoSampler VERSION 2.4.0 LANGUAGES C CXX)
+project(OtoSampler VERSION 2.5.0 LANGUAGES C CXX)
 
 # CMake 4.x no longer accepts projects that ask for a policy version below 3.5 (some JUCE dependencies do)
 if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
